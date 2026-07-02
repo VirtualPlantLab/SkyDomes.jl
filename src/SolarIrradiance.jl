@@ -19,11 +19,11 @@ declination(DOY) = 23.45 * sind(360 / 365 * (DOY - 81))
 # Calculate the solar zenith and azimuth angle and its cosine at a given location and time.
 function solar_angles(; lat, t, dec)
     h = (t - 12.0) * 15.0 # hour angle of the sun in degrees
-    cos_theta = cosd(lat) * cosd(dec) * cosd(h) + sind(lat) * sind(dec) # cosine of zenith angle
+    cos_theta = clamp(cosd(lat) * cosd(dec) * cosd(h) + sind(lat) * sind(dec), 0.0, 1.0) # cosine of zenith angle
     theta = acosd(cos_theta) # zenith angle in degrees
     # cosine of azimuth angle for each half of the day
-    cos_phi = (sind(dec)*cosd(lat) - cosd(h)*cosd(dec)*sind(lat))/sind(theta)
-    phi = acosd(clamp(cos_phi, -1, 1)) # azimuth angle without correction
+    cos_phi = clamp((sind(dec)*cosd(lat) - cosd(h)*cosd(dec)*sind(lat))/sind(theta), -1.0, 1.0)
+    phi = acosd(cos_phi) # azimuth angle without correction
     phi = h < 0 ? phi : 360.0 - phi # compass azimuth angle with correction
     return (cos_theta, theta, phi) # return both values as a tuple
 end
@@ -44,8 +44,8 @@ end
 # Calculate the length of the diurnal part of a day (h) based on latitude and declination angle (both in degrees)
 function day_length(lat, dec)
     # Calculate sunset angle with respect to solar noon, including corrections for extreme latitudes
-    cosSunset = -tand(lat) * tand(dec)
-    sunset = ifelse(cosSunset > 1.0, 0.0, ifelse(cosSunset < -1.0, 180.0, acosd(cosSunset)))
+    cosSunset = clamp(-tand(lat) * tand(dec), -1.0, 1.0)
+    sunset = acosd(cosSunset)
     # Day length in hours knowing that 1 hour = 15 degrees
     2.0 * sunset / 15.0
 end
@@ -96,6 +96,7 @@ function clear_sky(; lat, DOY, f, altitude = 0.0, TL = 4.0)
     DL = day_length(lat, dec)
     t = timeOfDay(f, DL)
     cos_theta, theta, phi = solar_angles(; lat = lat, dec = dec, t = t)
+    @show theta, phi
     # Clear sky model by Ineichen and Perez (2002)
     am = air_mass(cos_theta, theta)
     fh1 = exp(-altitude / 8000)

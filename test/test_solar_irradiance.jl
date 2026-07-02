@@ -120,8 +120,27 @@ let
     temp = [SkyDomes.solar_angles(lat = lat, dec = dec, t = t)
             for t in ts]
     cos_thetas, thetas, phis = Tuple(getindex.(temp, i) for i in 1:3)
-    day = cos_thetas .> 0
-    # plot(ts[day], theta[day].*180.0./pi)
-    # plot!(ts[day], phis[day].*180.0./pi)
+    @test all(thetas .> 0)
+    
+    # Test roundoff errors
+    Ig, Idir, Idif, theta, phi = clear_sky(lat = 52.0, DOY = 182, f = 0.0)
+    @test theta >= 0 && theta <= 90
+    @test Ig >= 0
+    @test Idir >= 0
+
+    Ig, Idir, Idif, theta, phi = clear_sky(lat = 52.0, DOY = 182, f = 1.0)
+    @test theta >= 0 && theta <= 90
+    @test Ig >= 0
+    @test Idir >= 0
+
+    Ig, Idir, Idif, theta, phi = cloudy_sky(Ig = 0.0, lat = 52.0, DOY = 182, f = 0.0)
+    @test theta >= 0 && theta <= 90
+    @test Ig >= 0
+    @test Idir >= 0
+
+    Ig, Idir, Idif, theta, phi = cloudy_sky(Ig = 0.0, lat = 52.0, DOY = 182, f = 1.0)
+    @test theta >= 0 && theta <= 90
+    @test Ig >= 0
+    @test Idir >= 0
 
 end

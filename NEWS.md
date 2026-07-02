@@ -2,6 +2,12 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.10.
 
+# SkyDomes 1.0.2 (2026-07-02)
+
+Avoids negative irradiance values at sunset and sunrise by clamping angles in internal calculations.
+
+The bug was introduced by a shift in numerical errors caused by trigonometric calculations (which are now in degrees)
+
 # SkyDomes 1.0.1 (2026-06-11)
 
 All internal calculations now use degrees throughout, completing the migration
