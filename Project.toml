@@ -1,18 +1,25 @@
 name = "SkyDomes"
 uuid = "1838625c-7cf7-40c6-898b-904883e4b556"
 authors = ["Alejandro Morales Sierra <morales.s.alejandro@gmail.com> and contributors"]
-version = "1.0.2"
+version = "1.1.0"
 
 [deps]
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 HCubature = "19dc6840-f33b-545b-b366-655c7e3ffd49"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[weakdeps]
 PlantGeomPrimitives = "7eef3cc5-4580-4ff0-8f6f-933507db6664"
 PlantRayTracer = "78485975-e4aa-407d-b3bb-ded5a4265d05"
-StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[extensions]
+SkyDomesPlantRayTracerExt = ["PlantRayTracer", "PlantGeomPrimitives"]
 
 [compat]
 DataFrames = "1.8.0"
 HCubature = "1.5.1"
+LinearAlgebra = "1"
 PlantGeomPrimitives = "1.0.1"
 PlantRayTracer = "1.0.1"
 StaticArrays = "1.9.15"

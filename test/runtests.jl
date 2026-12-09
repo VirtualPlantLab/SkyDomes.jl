@@ -22,6 +22,12 @@ end
 @testset "Irradiance distribution" begin
     include("test_irradiance_distribution.jl")
 end
+@testset "Discrete sky" begin
+    include("test_discrete_sky.jl")
+end
+@testset "Sky for PlantRayTracer" begin
+    include("test_sky_prt.jl")
+end
 @testset "Ray tracing" begin
     include("test_raytracing.jl")
 end
