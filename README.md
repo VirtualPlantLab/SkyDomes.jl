@@ -154,3 +154,24 @@ power(soil)[1]/area(r) ≈ (Idir_PAR + Idif_PAR)*0.8
 
 See [VPL documentation](http://virtualplantlab.com/) for more details and
 tutorials on ray tracing simulations.
+
+## Skies independent of the light model
+
+The function `sky` requires PlantRayTracer (it is provided by a package
+extension that loads with it). The same sky can be described without reference
+to any scene or light model with `discrete_sky`, which takes the same arguments
+except the mesh and the number of rays (and `alpha` instead of `α`):
+
+```julia
+dsky = discrete_sky(Idir = Idir_PAR, theta_dir = theta, phi_dir = phi,
+                    Idif = Idif_PAR, sky_model = StandardSky,
+                    dome_method = turtle(46))
+sources = DirectionalSource(dsky, acc_scene, nrays_dir = 1_000_000,
+                            nrays_dif = 10_000_000)
+```
+
+A `DiscreteSky` lists the direction, weight (solid angle as a fraction of the
+hemisphere), irradiance per waveband and kind (`:sky` or `:sun`) of each sector.
+`turtle(n)` (n = 1, 6, 16, 46, 136 or 406) discretises the sky in directions of
+equal weight as ArchimedLight and ARCHIMED do, and `ArchimedSky` reproduces their
+angular distribution of diffuse radiation.

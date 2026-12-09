@@ -2,6 +2,29 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.10.
 
+# SkyDomes (unreleased, branch `discrete-sky`)
+
+* New `discrete_sky` and `DiscreteSky`: an engine-neutral sky with one row per sector
+  (direction, zenith and azimuth angles, weight, irradiance per waveband, kind), with
+  accessors `sector_directions`, `sector_zeniths`, `sector_azimuths`, `sector_weights`,
+  `sector_irradiance`, `sector_kinds`, `dome_name`, `x_azimuth` and `soil_slope`.
+* New dome method `turtle(n)` (n = 1, 6, 16, 46, 136, 406): the turtle of ArchimedLight
+  and ARCHIMED (ported from ArchimedLight.jl, MIT licence), with directions fixed in
+  scene coordinates. Requires a horizontal soil.
+* New sky model `ArchimedSky`: the mix of standard overcast and clear skies used by
+  ArchimedLight, driven by the diffuse fraction and the sun position. On zenith/azimuth
+  domes it is integrated numerically over each sector.
+* `sky_model` also accepts model instances, such as `CIE(type = 12, θₛ = 30.0)`.
+* PlantRayTracer is now a weak dependency: `sky(acc_mesh; ...)` and the new
+  `DirectionalSource(sky::DiscreteSky, acc_mesh; nrays_dir, nrays_dif, warn_slope)` live
+  in the extension `SkyDomesPlantRayTracerExt`, which loads with PlantRayTracer and
+  PlantGeomPrimitives. `sky` returns exactly the same sources as before.
+* Fixed: keyword arguments of `sky` were passed to `CIE` positionally, so
+  `sky(...; sky_model = CIE, type = 3)` threw a `MethodError`.
+* `sky` and `discrete_sky` throw an `ArgumentError` (instead of an `ErrorException`) when
+  `Idir = Idif = 0`, and when `ntheta` or `nphi` is not positive (instead of an
+  `AssertionError`).
+
 # SkyDomes 1.0.2 (2026-07-02)
 
 Avoids negative irradiance values at sunset and sunrise by clamping angles in internal calculations.
