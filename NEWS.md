@@ -2,7 +2,7 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.10.
 
-# SkyDomes (unreleased, branch `discrete-sky`)
+# SkyDomes 1.1.0 (2026-12-09)
 
 * New `discrete_sky` and `DiscreteSky`: an engine-neutral sky with one row per sector
   (direction, zenith and azimuth angles, weight, irradiance per waveband, kind), with
