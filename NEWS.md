@@ -2,6 +2,12 @@
 
 We started keeping track of changes in the `NEWS.md` file after version 0.1.10.
 
+# Unreleased
+
+* `discrete_sky` accepts named tuples for direct and diffuse irradiance.
+  `waveband_names(sky)` gives the order used by `sector_irradiance(sky)`.
+  Existing scalar and tuple inputs keep their original behaviour.
+
 # SkyDomes 1.1.0 (2026-12-09)
 
 * New `discrete_sky` and `DiscreteSky`: an engine-neutral sky with one row per sector

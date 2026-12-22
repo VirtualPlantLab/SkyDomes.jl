@@ -10,6 +10,7 @@
 # sector_weights
 # sector_zeniths
 # soil_slope
+# waveband_names
 # x_azimuth
 
 ################################################################################
@@ -195,8 +196,8 @@ and a kind (`:sky` or `:sun`). Diffuse sectors come first and the sun, if any, l
 
 Use the accessors [`sector_directions`](@ref), [`sector_zeniths`](@ref),
 [`sector_azimuths`](@ref), [`sector_weights`](@ref), [`sector_irradiance`](@ref),
-[`sector_kinds`](@ref), [`dome_name`](@ref), [`x_azimuth`](@ref) and
-[`soil_slope`](@ref) to read it. With PlantRayTracer loaded, `DirectionalSource(sky,
+[`sector_kinds`](@ref), [`waveband_names`](@ref), [`dome_name`](@ref), [`x_azimuth`](@ref)
+and [`soil_slope`](@ref) to read it. With PlantRayTracer loaded, `DirectionalSource(sky,
 acc_mesh)` converts it into light sources for ray tracing.
 """
 struct DiscreteSky{nw}
@@ -210,6 +211,21 @@ struct DiscreteSky{nw}
     alpha::Float64
     alpha_soil::Float64
     beta_soil::Float64
+    names::Union{Nothing, NTuple{nw, Symbol}}
+end
+
+# Preserve the positional constructors for unlabelled skies.
+function DiscreteSky{nw}(directions, zeniths, azimuths, weights, irradiance, kinds,
+    dome, alpha, alpha_soil, beta_soil) where {nw}
+    return DiscreteSky{nw}(directions, zeniths, azimuths, weights, irradiance, kinds,
+        dome, alpha, alpha_soil, beta_soil, nothing)
+end
+
+function DiscreteSky(directions, zeniths, azimuths, weights,
+    irradiance::Vector{SVector{nw, Float64}}, kinds, dome, alpha, alpha_soil,
+    beta_soil) where {nw}
+    return DiscreteSky{nw}(directions, zeniths, azimuths, weights, irradiance, kinds,
+        dome, alpha, alpha_soil, beta_soil)
 end
 
 length(s::DiscreteSky) = length(s.kinds)
@@ -261,6 +277,14 @@ Irradiance on the horizontal plane of each sector of `sky`, as one `SVector` per
 with one value per waveband.
 """
 sector_irradiance(s::DiscreteSky) = s.irradiance
+
+"""
+    waveband_names(sky::DiscreteSky)
+
+Waveband names in the order used by [`sector_irradiance`](@ref), or `nothing` for
+a sky constructed from unlabelled inputs.
+"""
+waveband_names(s::DiscreteSky) = s.names
 
 """
     sector_kinds(sky::DiscreteSky)
@@ -325,6 +349,23 @@ function _diffuse_irradiance(model, dome, Idif, α, Idir, theta_dir, phi_dir)
     return _diffuse_irradiance(_sky_model(model), dome, Idif, α)
 end
 
+# Use a single order for both components, then run the ordinary tuple calculation.
+function _wavebands(Idir, Idif)
+    if !(Idir isa NamedTuple || Idif isa NamedTuple)
+        return Idir, Idif, nothing
+    end
+    names = Idir isa NamedTuple ? keys(Idir) : keys(Idif)
+    isempty(names) && throw(ArgumentError("Supply at least one waveband."))
+    function unpack(x)
+        x isa Number && iszero(x) && return x
+        x isa NamedTuple && length(x) == length(names) &&
+            all(name -> haskey(x, name), names) ||
+            throw(ArgumentError("Expected the same waveband names in Idir and Idif."))
+        return map(name -> x[name], names)
+    end
+    return unpack(Idir), unpack(Idif), names
+end
+
 """
     discrete_sky(; Idir = 0.77, theta_dir = 0.0, phi_dir = 0.0, Idif = 0.23,
                    sky_model = StandardSky, dome_method = equal_solid_angles,
@@ -337,11 +378,11 @@ radiation, without reference to any scene or light model. The result is a
 (`DirectionalSource(sky, acc_mesh)`) or into the sky of another light model.
 
 # Arguments
-- `Idir`: Direct solar radiation on the horizontal plane (a single value or a tuple with
-  one value per waveband).
+- `Idir`: Direct solar radiation on the horizontal plane (a scalar, tuple or named tuple
+  with one value per waveband).
 - `theta_dir`: Zenith angle of the sun (degrees).
 - `phi_dir`: Azimuth angle of the sun (degrees).
-- `Idif`: Diffuse solar radiation on the horizontal plane (a single value or a tuple).
+- `Idif`: Diffuse solar radiation on the horizontal plane (a scalar, tuple or named tuple).
 - `sky_model`: Angular distribution of diffuse radiance: `StandardSky`, `UniformSky`,
   `CIE`, `ArchimedSky`, or an instance such as `CIE(type = 12, θₛ = 30.0)`.
 - `dome_method`: Discretisation of the hemisphere: `equal_solid_angles`,
@@ -356,8 +397,20 @@ Sectors are kept even when they fall below the horizon of a sloped soil; PlantRa
 drops them when creating light sources. The sun sector is created when any value of
 `Idir` is positive and the diffuse sectors when any value of `Idif` is positive.
 
+Use named tuples for `Idir` and `Idif` to preserve waveband names. Both inputs
+must have the same names. The order follows `Idir`, or `Idif` if `Idir` is a scalar zero.
+Either input may be a scalar zero when that component is absent. Use the same
+unit for the direct and diffuse components of each band. Sector irradiances
+retain the input unit for that band.
+
 ## Examples
 ```jldoctest
+julia> named = discrete_sky(Idir = (PAR = 200.0, NIR = 250.0),
+           Idif = (PAR = 50.0, NIR = 60.0), dome_method = turtle(46));
+
+julia> waveband_names(named)
+(:PAR, :NIR)
+
 julia> sky = discrete_sky(Idir = 0.6, Idif = 0.4, theta_dir = 30.0,
                           dome_method = turtle(46));
 
@@ -368,6 +421,7 @@ julia> length(sky)
 function discrete_sky(; Idir = 0.77, theta_dir = 0.0, phi_dir = 0.0, Idif = 0.23,
     sky_model = StandardSky, dome_method = equal_solid_angles, ntheta = 9, nphi = 12,
     alpha = 180.0, alpha_soil = 0.0, beta_soil = 180.0)
+    Idir, Idif, names = _wavebands(Idir, Idif)
     # Ensure valid inputs
     any(Idir .< 0.0) && @warn "Idir should be non-negative. Proceed at your own risk."
     any(Idif .< 0.0) && @warn "Idif should be non-negative. Proceed at your own risk."
@@ -427,5 +481,5 @@ function discrete_sky(; Idir = 0.77, theta_dir = 0.0, phi_dir = 0.0, Idif = 0.23
         push!(kinds, :sun)
     end
     return DiscreteSky{nw}(directions, zeniths, azimuths, weights, irradiance, kinds, dome,
-        alpha, alpha_soil, beta_soil)
+        alpha, alpha_soil, beta_soil, names)
 end
