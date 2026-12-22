@@ -123,3 +123,47 @@ let
           "DiscreteSky with 108 sky sector(s) (equal_solid_angles), 1 sun sector(s) and " *
           "1 waveband(s)"
 end
+
+@testset "Named wavebands" begin
+    dome = turtle(16)
+    direct = (PAR = 200.0, NIR = 250.0)
+    diffuse = (NIR = 60.0, PAR = 50.0)
+    for model in (ArchimedSky, UniformSky, StandardSky)
+        plain = discrete_sky(Idir = (200.0, 250.0), Idif = (50.0, 60.0),
+            sky_model = model, dome_method = dome)
+        named = discrete_sky(Idir = direct, Idif = diffuse,
+            sky_model = model, dome_method = dome)
+        @test waveband_names(plain) === nothing
+        @test waveband_names(named) == (:PAR, :NIR)
+        @test sector_irradiance(named) == sector_irradiance(plain)
+        @test sector_directions(named) == sector_directions(plain)
+        @test sector_weights(named) == sector_weights(plain)
+        @test sector_kinds(named) == sector_kinds(plain)
+    end
+    diffuse_only = discrete_sky(Idir = 0.0, Idif = diffuse, dome_method = dome)
+    @test waveband_names(diffuse_only) == (:NIR, :PAR)
+    @test sum(sector_irradiance(diffuse_only)) ≈ SVector(60.0, 50.0)
+    zero_direct = discrete_sky(Idir = (PAR = 0, NIR = 0), Idif = diffuse, dome_method = dome)
+    @test waveband_names(zero_direct) == (:PAR, :NIR)
+    @test sum(sector_irradiance(zero_direct)) ≈ SVector(50.0, 60.0)
+    # Names are arbitrary and each band retains its own numerical scale.
+    custom = discrete_sky(Idir = (red = 800.0, blue = 6.0), Idif = (blue = 4.0, red = 200.0),
+        dome_method = dome)
+    @test waveband_names(custom) == (:red, :blue)
+    @test sum(sector_irradiance(custom)) ≈ SVector(1000.0, 10.0)
+    @test waveband_names(discrete_sky(Idir = 0.5, Idif = 0.5)) === nothing
+    sun = discrete_sky(Idir = (PAR = 80.0,), Idif = 0.0)
+    @test waveband_names(sun) == (:PAR,)
+    @test only(sector_irradiance(sun)) == SVector(80.0)
+    @test_throws ArgumentError discrete_sky(Idir = direct, Idif = (NIR = 0.0, UV = 3.0))
+    @test_throws ArgumentError discrete_sky(Idir = direct, Idif = (3.0, 5.0))
+    @test_throws ArgumentError discrete_sky(Idir = 1.0, Idif = diffuse)
+    @test_throws ArgumentError discrete_sky(Idir = (;), Idif = 0.0)
+
+    fields = ntuple(i -> getfield(diffuse_only, i), 10)
+    for ctor in (DiscreteSky, DiscreteSky{2})
+        restored = ctor(fields...)
+        @test sector_irradiance(restored) == sector_irradiance(diffuse_only)
+        @test waveband_names(restored) === nothing
+    end
+end
